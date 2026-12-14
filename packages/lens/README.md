@@ -11,6 +11,9 @@ projectLensBrowserSafeV01(caseValue)
 validateLensBrowserSafeCaseV01(browserValue)
 serializeLensCaseV01(caseValue)
 serializeLensBrowserSafeV01(browserValue)
+buildLensCaseFromPodaObservationV01(...)
+summarizeLensPodaObservationV01(input, primitives)
+serializeLensPodaSummaryV01(summary)
 ```
 
 `buildLensCaseFromHubV01` is mechanical. It copies a Core Network Evidence
@@ -53,5 +56,35 @@ boundary (plain enumerable data only; no bigint, accessors, symbols, sparse
 arrays, non-finite/-0 numbers, cycles or unpaired surrogates). The 8 MiB output
 budget is enforced incrementally while serializing, before unbounded aggregate
 output can accumulate.
+
+PoDA (DA-C) summary. `summarizeLensPodaObservationV01(input, primitives)` runs
+the trusted `buildLensCaseFromPodaObservationV01` importer and returns a frozen,
+allowlisted summary that keeps three phases separate: `reportedPresence`
+(POST, the source's own historical claim), `observedRetrieval` (GET, with
+`retrieved`, `not_retrieved` = failed attempt, or `not_observed`) and
+`contentBinding` (`match` / `mismatch`, or `not_evaluated`). Only
+`contentBinding.status` is computed locally, over the bytes under the declared
+transport decoding. Blake2s-256 uses native Node `crypto` `createHash`. The
+caller supplies the Ethereum Keccak-256 function, which is checked against fixed
+vectors whichever family the input declares. `evaluatedAt` comes from the
+caller's `createdAt`. `retrievedAt` is also set for failed attempts, so check the
+`observedRetrieval` status before treating it as a successful retrieval time.
+The subject digest, source ids, locators, bodies and bytes are never included.
+This is not a blanket privacy guarantee. `caseId` and `authorizedSubjectRef` are
+caller-approved identifiers passed through unchanged and must be opaque values.
+`serializeLensPodaSummaryV01` emits sorted-key JSON and accepts only summaries
+returned by the summarizer, never deserialized or hand-built ones. Nothing in it
+establishes publication, current availability, settlement or finality, and it
+grants no entitlement to replay captures.
+
+```ts
+import { serializeLensPodaSummaryV01, summarizeLensPodaObservationV01 } from "@nec/lens";
+
+// `input`: a lens-poda-observation-input/v0.1 record (synthetic in tests);
+// `keccak256`: an Ethereum Keccak-256 primitive (checked against fixed vectors).
+const summary = summarizeLensPodaObservationV01(input, { ethereumKeccak256: keccak256 });
+summary.contentBinding.status; // "match" | "mismatch" | "not_evaluated"
+const json = serializeLensPodaSummaryV01(summary); // stable for repeat inputs
+```
 
 `TARGET_CORE_MUTATIONS = 0`.

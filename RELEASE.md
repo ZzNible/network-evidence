@@ -1,5 +1,21 @@
 # Release status
 
+## v1.4.0 source-only candidate (unsigned, not released)
+
+An **unsigned source-only v1.4.0 candidate** was prepared on 14 December 2026.
+It has no tag, GitHub Release or announcement. Public
+[v1.3.0](https://github.com/ZzNible/network-evidence/releases/tag/v1.3.0),
+described below, remains the current release.
+
+- **Scope.** Builds on the v1.3.0 source and adds read-only PoDA observation
+  summaries in `@nec/lens`, with a synthetic offline example in
+  [docs/PODA.md](docs/PODA.md). Lens source provenance is recorded in
+  [FREEZE_MANIFEST.md](FREEZE_MANIFEST.md).
+- **Nonclaims.** No owner signature is claimed for this candidate. No npm
+  publication, OCI image, hosted MCP service, MCP Registry update or on-chain
+  action is part of it. A PoDA summary does not establish data availability,
+  publication, inclusion or finality, and it is not a native PoDA receipt.
+
 ## Current signed source release — v1.3.0 (24 November 2026)
 
 [Network Evidence v1.3.0](https://github.com/ZzNible/network-evidence/releases/tag/v1.3.0)

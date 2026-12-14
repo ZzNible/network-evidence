@@ -17,6 +17,8 @@ npm ci
 npm run -s demo:core-hub-lens
 ```
 
+PoDA observation summaries exist only in the unsigned v1.4.0 source-only candidate, which is not a public release. In an extracted v1.4.0 candidate source tree, run `npm ci` in its root and follow [docs/PODA.md](docs/PODA.md). An existing public clone or the v1.3.0 release source does not contain these additions, so that guide does not apply there. Public v1.3.0 remains the current release.
+
 This first run **replays a reviewed public Base Sepolia ERC-4337 case**; it does not require a wallet, API key, or an online blockchain query. To let an agent read a reviewed case, run `npm run -s mcp:serve` and connect a **same-machine** MCP client to `http://127.0.0.1:4178/mcp`. The default local server exposes **three offline tools**, not the three extra live-source tools from the separately opt-in hosted implementation. See the [step-by-step agent guide](docs/START_HERE.md).
 
 **Current signed source release:** [v1.3.0](https://github.com/ZzNible/network-evidence/releases/tag/v1.3.0), published on 24 November 2026 at exact commit `48576823a5af175c0bd7b16b565c4339ba9f8785`. The GitHub Release includes the deterministic source tar, owner ED25519 source attestation, detached signature, and `SHA256SUMS`; the owner locally verified the signature and public download checks, with GitHub asset SHA256s matching the signed-source packet. **No hosted MCP service, npm package, OCI image, or registry update is implied.** Previous signed `v1.2.1` contains the Hono security update; historical MCP Registry entry 0.0.2 remains deprecated.
@@ -96,6 +98,8 @@ npm ci
 npm run -s demo:core-hub-lens
 ~~~
 
+For PoDA observation summaries, use an extracted v1.4.0 candidate source tree instead of a public clone, run `npm ci` in its root and follow [docs/PODA.md](docs/PODA.md). An existing public clone or the v1.3.0 release source does not contain these additions.
+
 The command replays a checksum-pinned public fixture through
 @nec/resolver-evm, evaluates the exact UserOperation through
 @nec/adapter-erc4337, equality-checks that fresh runtime result against the
@@ -121,7 +125,7 @@ Then open `http://127.0.0.1:4177/`. `TARGET_CORE_MUTATIONS = 0`.
 
 ## Release and reproducibility
 
-**Current signed source release (13 November 2026):** [v1.2.1](https://github.com/ZzNible/network-evidence/releases/tag/v1.2.1), exact commit `7d8a973`. It includes the owner-signed archive and the Hono 4.13.18 correction. Previous [v1.2.0](https://github.com/ZzNible/network-evidence/releases/tag/v1.2.0) and v1.1.0 remain immutable. No npm or NE Suite v1 hosted service was released.
+**Earlier signed source release (13 November 2026, historical):** [v1.2.1](https://github.com/ZzNible/network-evidence/releases/tag/v1.2.1), exact commit `7d8a973`. It included the owner-signed archive and the Hono 4.13.18 correction, and was superseded by the current signed source release v1.3.0 on 24 November 2026 (see above). Previous [v1.2.0](https://github.com/ZzNible/network-evidence/releases/tag/v1.2.0) and v1.1.0 remain immutable. No npm or NE Suite v1 hosted service was released.
 
 - [First evidence / agent quickstart](docs/START_HERE.md) — offline evidence, local MCP and browser-based NE Maps.
 - [Case examples](docs/USE_CASES.md) — exact observed dimensions and explicit limits.

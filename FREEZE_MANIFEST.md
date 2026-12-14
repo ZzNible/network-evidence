@@ -1,5 +1,21 @@
 # Freeze manifest
 
+## V1_4_0_CANDIDATE_LENS_PODA_SOURCE_PROVENANCE
+
+```text
+CANDIDATE                  = v1.4.0 (unsigned source-only candidate, not released)
+REVIEWED_SOURCE_COMMIT     = 3956835f030d136d94ce65631e72f5643ecf9398 (provenance only)
+REVIEWED_SOURCE_TREE       = 9f90fd7556611fa51aaad5d70de6e734ccd1415c (provenance only)
+LENS_FILES_BYTE_IDENTICAL  = YES (six files)
+ANCESTRY_IMPORTED          = NO
+CURRENT_PUBLIC_RELEASE     = v1.3.0
+```
+
+The reviewed commit and tree identifiers above are textual provenance only.
+Six `@nec/lens` files in the candidate are byte-identical to that reviewed
+source. No commits, refs, branches, tag objects or ancestry from it are
+imported. The historical records below are unchanged.
+
 ```text
 LICENSE = Apache-2.0
 LICENSE_GATE = MET
