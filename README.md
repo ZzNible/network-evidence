@@ -4,9 +4,9 @@
 
 Network Evidence (NE) gives AI agents and developers **read-only, reproducible network evidence** instead of treating an application claim or one RPC response as proof of settlement or finality. Works with exact Base, Solana and historical zkSYS Genesis cases, and clearly labels what is supported, contradicted, insufficient or ambiguous. It never signs, funds or submits a transaction.
 
-**[Start here — first evidence](docs/START_HERE.md)** | [Connect a local agent](docs/START_HERE.md#2--connect-an-agent-same-machine) | [Five case examples](docs/USE_CASES.md) | [Latest signed release](https://github.com/ZzNible/network-evidence/releases/latest)
+**[Start here — first evidence](docs/START_HERE.md)** | [Connect to the public MCP preview](docs/START_HERE.md#connect-to-the-public-mcp-preview) | [Connect a local agent](docs/START_HERE.md#2--connect-an-agent-same-machine) | [Five case examples](docs/USE_CASES.md) | [Latest signed release](https://github.com/ZzNible/network-evidence/releases/latest)
 
-Node.js 22 and npm required. The offline example needs no wallet, API key, blockchain call, or hosted account; five minutes is a first-use target, not independently benchmarked.
+Local setup requires Node.js 22 and npm. The offline example needs no wallet, API key, blockchain call, or hosted account; five minutes is a first-use target, not independently benchmarked.
 
 ### Try a real evidence pipeline locally
 
@@ -17,11 +17,11 @@ npm ci
 npm run -s demo:core-hub-lens
 ```
 
-PoDA observation summaries exist only in the unsigned v1.4.0 source-only candidate, which is not a public release. In an extracted v1.4.0 candidate source tree, run `npm ci` in its root and follow [docs/PODA.md](docs/PODA.md). An existing public clone or the v1.3.0 release source does not contain these additions, so that guide does not apply there. Public v1.3.0 remains the current release.
+For local PoDA observation summaries, see the [PoDA guide](docs/PODA.md).
 
 This first run **replays a reviewed public Base Sepolia ERC-4337 case**; it does not require a wallet, API key, or an online blockchain query. To let an agent read a reviewed case, run `npm run -s mcp:serve` and connect a **same-machine** MCP client to `http://127.0.0.1:4178/mcp`. The default local server exposes **three offline tools**, not the three extra live-source tools from the separately opt-in hosted implementation. See the [step-by-step agent guide](docs/START_HERE.md).
 
-**Current signed source release:** [v1.3.0](https://github.com/ZzNible/network-evidence/releases/tag/v1.3.0), published on 24 November 2026 at exact commit `48576823a5af175c0bd7b16b565c4339ba9f8785`. The GitHub Release includes the deterministic source tar, owner ED25519 source attestation, detached signature, and `SHA256SUMS`; the owner locally verified the signature and public download checks, with GitHub asset SHA256s matching the signed-source packet. **No hosted MCP service, npm package, OCI image, or registry update is implied.** Previous signed `v1.2.1` contains the Hono security update; historical MCP Registry entry 0.0.2 remains deprecated.
+The public MCP preview runs the signed [v1.4.1](https://github.com/ZzNible/network-evidence/releases/tag/v1.4.1) source at commit `f60ea0da09482f175562a6125e97a1e6594de385`. The [Registry record 0.0.3](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.ZzNible%2Fnetwork-evidence/versions/0.0.3) identifies the remote connection. Version 0.0.2 remains deprecated. The release includes the source archive, owner attestation, detached signature and checksums.
 
 **NE Suite v1 — source-only complete and released:** `v1.3.0` includes Core, Hub, Lens, local MCP and the generic NE Maps case atlas with Lens/Trail. Exact-source candidate CI and operator-run native desktop Safari **6/6** passed; independent external beta tester reports were **not** obtained. This Maps UI is included in `v1.3.0`, not in `v1.2.1`. See the [source-bound qualification and limitations](docs/release/NE_SUITE_V1_SOURCE_CLOSEOUT_20261124.md).
 

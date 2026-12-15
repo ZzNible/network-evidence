@@ -1,10 +1,52 @@
-# Start here — first evidence on your own machine
+# Start here — public MCP preview and local evidence
 
 **Network Evidence (NE)** helps an agent distinguish what an exact blockchain action **actually shows** from what an application **claims**. Results record evidence sources and explicit limits; a successful transaction is **not** automatically settlement or finality.
 
+## Connect to the public MCP preview
+
+Use Streamable HTTP at `https://network-evidence-mcp-jrkc26rjga-ew.a.run.app/mcp` without an API key. The server processes requests remotely and uses offline evidence. Send only public or synthetic inputs. Keep confidential data, wallet secrets, tokens and private RPC URLs out of requests. You can also [run NE locally](#2--connect-an-agent-same-machine).
+
+The public MCP preview runs the signed [v1.4.1](https://github.com/ZzNible/network-evidence/releases/tag/v1.4.1) source at commit `f60ea0da09482f175562a6125e97a1e6594de385`. The [Registry record 0.0.3](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.ZzNible%2Fnetwork-evidence/versions/0.0.3) identifies the remote connection. Version 0.0.2 remains deprecated. The runtime version in [the health response](https://network-evidence-mcp-jrkc26rjga-ew.a.run.app/health) is a separate identifier. The source archive’s `server.json` predates the new Registry record.
+
+Choose one client and run its command in the project where you want to use NE.
+
+**Codex**
+
+```bash
+codex mcp add ne-public --url https://network-evidence-mcp-jrkc26rjga-ew.a.run.app/mcp
+codex mcp list
+```
+
+**Claude Code**
+
+```bash
+claude mcp add --transport http ne-public https://network-evidence-mcp-jrkc26rjga-ew.a.run.app/mcp
+claude mcp get ne-public
+```
+
+Start a new client session. For clients that support custom remote MCP connections, enter the same URL with authentication set to None. A Registry record does not install a ChatGPT app.
+
+Try asking your agent to run the following check.
+
+> Call get_reviewed_evidence_case with caseId zksys-genesis-20261118. Report the evidence class, liveObservation, currentAvailability and what the result cannot establish.
+
+Expect a historical testnet fixture, MOCK TYPE 3, `liveObservation: false` and `currentAvailability: unknown`. This example cannot establish a real ZK proof, current availability or settlement.
+
+| Tool | What to try |
+|---|---|
+| `list_network_profiles` | Read the published capabilities. Current availability is unassessed. |
+| `discover_network_candidates` | Supply your own public snapshots and requirements for a verified comparison. |
+| `get_reviewed_evidence_case` | Use `f1`, `f2`, `f3`, `synthetic-local-core-golden` or `zksys-genesis-20261118`. |
+
+Only these three read-only tools are enabled. There is no live RPC, signing or submission. The preview admits one request at a time with a shared limit of 24 counted operations per minute per process. Respect `Retry-After` on HTTP 429. Use POST for MCP. Opening `/mcp` in a browser can return 405. Use a server-side client, since cross-origin browser requests are restricted.
+
+Remove the connection with `codex mcp remove ne-public` or `claude mcp remove ne-public -s local`.
+
+## Local setup
+
 Use **Node.js 22**, npm and Git. The first example works **offline after installation** on pinned public historical data; no wallet, RPC key, transaction or live blockchain lookup. Five minutes is a usability **target**, not an independently measured fresh-install time.
 
-Current signed source release: [v1.3.0](https://github.com/ZzNible/network-evidence/releases/tag/v1.3.0), published on 24 November 2026 at exact commit `48576823a5af175c0bd7b16b565c4339ba9f8785`. That tag pins the immutable release source; the `main` documentation may include subsequent onboarding corrections absent from the tag.
+For the exact source used by the preview, check out `v1.4.1` before running `npm ci`.
 
 ## 1 — See a verified example without an agent
 
@@ -19,7 +61,7 @@ npm run -s demo:core-hub-lens
 
 The last command checks a recorded **Base Sepolia ERC-4337** example through Core → Hub → Lens. It replays a public fixture; it does **not** fetch a fresh transaction or claim that an event is finalized. On normal broadband, this is intended as a short first run; the five-minute goal depends on Node/npm/network speed.
 
-PoDA observation summaries exist only in the unsigned v1.4.0 source-only candidate, which is not a public release. In an extracted v1.4.0 candidate source tree, run `npm ci` in its root and follow the [PoDA guide](PODA.md). An existing public clone or the v1.3.0 release source does not contain these additions, so that guide does not apply there. Public v1.3.0 remains the current release.
+For local PoDA observation summaries, see the [PoDA guide](PODA.md).
 
 **Expected summary:** Core replay consistent; UserOperation supported; Hub equality gate passed; **finality not established**. The result and its provenance are described in the [exact-case demo guide](../examples/core-hub-lens/README.md). This is a historical fixture, not a live transaction or wallet/payment workflow.
 
@@ -119,12 +161,12 @@ Open `http://127.0.0.1:4177/` to explore the generic case atlas. Labels such as 
 ## Troubleshooting and trust boundaries
 
 - **Connection refused?** Keep `npm run -s mcp:serve` running in terminal A; check `http://127.0.0.1:4178/healthz`. Another process may be using port 4178.
-- **Agent is on another computer or in a cloud workspace?** Its `127.0.0.1` is **not yours**. This guide deliberately does not expose an unauthenticated server to the Internet. A future public MCP endpoint requires a separately verified and approved deployment.
+- **Agent on another host?** Use the [public MCP preview](#connect-to-the-public-mcp-preview) for public examples or run the local server on the agent’s host.
 - **Only three tools listed?** That is correct for the local offline default. Do not expect the six-tool historical beta to be available at an archived URL.
 - **What if a result says `supported`?** It only supports the *exact dimension* evaluated, with the stated evidence basis. Contract execution is not protocol settlement, OP Stack withdrawal finalization or physical-world truth.
 - **Security:** v1.2.0 contained a transitive Hono advisory. The separately signed **v1.2.1** source updated Hono to 4.13.18; GitHub and npm advisories were zero after re-indexing on 13 November 2026. This is a dated dependency check, **not** a production-hosting security certification.
 
-- **Old official MCP Registry entry?** The official listing for remote version `0.0.2` was marked **deprecated on 14 November 2026**, because its older Cloud Run endpoint was unavailable (HTTP 500/503 when checked). That historical URL **is not** an installation method for the local source releases. Do not confuse registry presence with a verified working endpoint.
+- **Old Registry configuration?** Select [0.0.3](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.ZzNible%2Fnetwork-evidence/versions/0.0.3) and check that the client lists exactly the three tools above.
 
 More details: [MCP server and limits](../packages/mcp/README.md) · [Reproducibility and provenance](release/REPRODUCTION.md) · [Case examples](USE_CASES.md) · [Source releases](https://github.com/ZzNible/network-evidence/releases) · [Security boundaries](../SECURITY_BOUNDARIES.md).
 

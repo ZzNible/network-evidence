@@ -1,6 +1,6 @@
 # @nec/mcp — local, read-only Network Evidence MCP server
 
-> **Current signed source release (13 November 2026):** [v1.2.1](https://github.com/ZzNible/network-evidence/releases/tag/v1.2.1) is **source-only**. The default local HTTP MCP server offers three offline read-only tools. The separately opt-in live-mode implementation does not establish that a public endpoint is deployed. The official MCP Registry version 0.0.2 was **deprecated on 14 November 2026**; its old Cloud Run URL is not a verified current NE v1.2.1 service.
+> [Connect to the public MCP preview](../../docs/START_HERE.md#connect-to-the-public-mcp-preview). The public MCP preview runs the signed [v1.4.1](https://github.com/ZzNible/network-evidence/releases/tag/v1.4.1) source at commit `f60ea0da09482f175562a6125e97a1e6594de385`. The [Registry record 0.0.3](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.ZzNible%2Fnetwork-evidence/versions/0.0.3) identifies the remote connection. Version 0.0.2 remains deprecated.
 
 > **Security:** v1.2.0 had a moderate transitive Hono advisory. The signed v1.2.1 source resolves Hono to `4.13.18` (npm and Dependabot zero known advisories on 13 November 2026). No hardened public service is claimed. For a credential-free local first run, use [Start here](../../docs/START_HERE.md).
 
@@ -159,7 +159,7 @@ maximum 800,000 delivered bytes, fixed-origin and method allowlist, 8-second
 source deadline plus caller abort, cancellation on rejected URL/status/length
 or excess bytes. No Response.clone tee buffering or provider error body leak.
 The SDK-only new Solana block signatures membership read is NOT admitted by
-the hosted method allowlist; the original three-tool public MCP endpoint remains OFFLINE; the separate Base + Solana public beta serves six tools with live read-only observations.
+the hosted method allowlist. The public preview exposes only the three offline tools. The historical six-tool beta is disabled.
 
 **Historical beta limit (observation dated October 2026; not a current availability claim):** the approved
 six-tool Base/Solana beta was previously reported with one Cloud Run instance and a
@@ -167,7 +167,7 @@ process-local shared 24 HTTP `/mcp` admissions/minute quota (with a separate eig
 executable `f12f2ca` predates SEC-01 (`218489b`, not deployed): on that revision a non-POST GET answered with 405 was observed to also take one admission; at `218489b` a 405 does not consume it (guard order above). Additional instances or production-scale agent
 traffic would require independently justified cross-instance admission and
 provider/cost controls; do NOT widen quotas on the basis of beta success.
-The historic 3-tool Registry listing described offline behavior; it has not been verified as a current NE Suite v1.2.0 service.
+Use the current [connection guide](../../docs/START_HERE.md#connect-to-the-public-mcp-preview) for the three-tool service.
 
 ## Tools
 
