@@ -10,14 +10,26 @@
     "url": "git+https://github.com/ZzNible/network-evidence.git",
     "directory": "packages/payment-outcome"
   },
-  "keywords": ["mcp", "x402", "eip-3009", "usdc", "base", "payments", "ai-agents"],
+  "keywords": [
+    "mcp",
+    "x402",
+    "eip-3009",
+    "usdc",
+    "base",
+    "payments",
+    "ai-agents"
+  ],
   "engines": {
     "node": ">=20.12"
   },
   "bin": {
     "x402-payment-outcome": "dist/cli.js"
   },
-  "files": ["dist", "README.md", "LICENSE"],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "node build.mjs",
     "prepack": "node build.mjs",
@@ -28,6 +40,9 @@
     "@modelcontextprotocol/server": "2.4.0",
     "@nec/adapter-x402": "*",
     "@nec/resolver-evm": "*",
+    "@x402/core": "2.35.0",
+    "@x402/evm": "2.35.0",
+    "@x402/fetch": "2.35.0",
     "esbuild": "^0.28.2",
     "zod": "^4.2.0"
   }

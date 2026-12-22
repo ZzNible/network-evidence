@@ -7,7 +7,9 @@
  *  - state and time are read at the same block, addressed by hash;
  *  - expiry is decided by a FINALIZED block timestamp, never by a local clock;
  *  - authorizationState=true means used OR canceled; only the event tells which;
- *  - not finding an event proves nothing.
+ *  - not finding an event proves nothing;
+ *  - a given txHash must not contradict the fields: a wrong nonce or payer is
+ *    "unused" too, and would otherwise look like a payment that never happened.
  * Everything else is `unknown`.
  */
 import { interpretObservedEffect } from "@nec/adapter-x402";
@@ -37,7 +39,8 @@ export type Reason =
   | "expired_unused_finalized" | "canceled_finalized"
   | "transfer_details_differ" | "validity_window_differs"
   | "sources_unavailable" | "sources_disagree" | "chain_reorganized" | "expiry_not_finalized" | "cancellation_not_finalized"
-  | "nonce_consumed_event_not_found" | "transaction_not_confirmed" | "incoherent_evidence";
+  | "nonce_consumed_event_not_found" | "transaction_not_confirmed" | "incoherent_evidence"
+  | "transaction_does_not_match_fields" | "given_transaction_unavailable";
 
 export interface BlockRef {
   readonly number: string;
@@ -65,13 +68,15 @@ export interface PaymentOutcome {
 }
 
 const KEEP = "Do not sign a new payment.";
+/** The verdict covers one authorization. Another one may have paid for the same purchase, and this tool cannot see it. */
+const OTHERS = "Before signing again, check that no other authorization was signed for the same purchase. If you cannot tell, ask a human.";
 const NEXT_STEP: Readonly<Record<Reason, string>> = {
   transfer_confirmed_finalized: "You already paid: do not pay again. Ask the service for the result and give it this txHash. This does not prove the service was delivered.",
   transfer_confirmed_not_finalized: "The payment is on chain but its block is not finalized yet: do not pay again. Ask the service for the result with this txHash, and check again later for finality. This does not prove the service was delivered.",
   authorization_unused_and_valid: `${KEEP} The old one can still be executed. Re-send the same signed payment to the same service, or check again after validBefore.`,
   authorization_unused_not_yet_valid: `${KEEP} The old one becomes executable after validAfter. Check again later.`,
-  expired_unused_finalized: "The old payment was never executed and never can be. If you still want the purchase, you can sign one new payment.",
-  canceled_finalized: "The old authorization was canceled on chain and can never be executed. If you still want the purchase, you can sign one new payment.",
+  expired_unused_finalized: `This authorization was never executed and can no longer be. ${OTHERS}`,
+  canceled_finalized: `This authorization was canceled on chain and can no longer be executed. ${OTHERS}`,
   transfer_details_differ: `${KEEP} This nonce was used for a transfer with a different recipient or amount. Compare your input with the payment you actually signed, then ask a human.`,
   validity_window_differs: `${KEEP} This nonce was used outside the validity window you gave, so the input is not the payment that was signed. Copy the fields from the original payment and check again.`,
   sources_unavailable: `${KEEP} Too few independent RPC operators answered. Check again in a minute.`,
@@ -82,6 +87,8 @@ const NEXT_STEP: Readonly<Record<Reason, string>> = {
   nonce_consumed_event_not_found: `${KEEP} The nonce was used or canceled, but the event was not found, so which one is not known. You may already have paid. If the service gave a transaction hash, check again with txHash.`,
   transaction_not_confirmed: `${KEEP} A matching transaction was seen, but not confirmed by enough independent operators. You may already have paid. Check again in a minute.`,
   incoherent_evidence: `${KEEP} The on-chain data is not coherent with a normal USDC authorization. You may already have paid. Ask a human.`,
+  transaction_does_not_match_fields: `${KEEP} The fields do not match this transaction: copy them again from the payment that was signed, then check again. You may already have paid.`,
+  given_transaction_unavailable: `${KEEP} The given transaction could not be read, so the fields could not be checked against it. Check again in a minute. If it stays unavailable, copy the fields again from the payment that was signed and check without txHash.`,
 };
 
 // --- agreement between sources ------------------------------------------------
@@ -248,14 +255,22 @@ type Verdict = Pick<PaymentOutcome, "status" | "reason" | "txHash" | "block">;
 
 interface ConfirmedTx { readonly tx: TxReading; readonly receipt: EvmReceiptObservation; readonly sources: string[] }
 
-/** Receipt as seen by every source. undefined: fewer than two operators have it. */
-async function confirmTransaction(rpcs: readonly RpcClient[], txHash: string, q: PaymentQuery): Promise<{ any: boolean; confirmed?: ConfirmedTx }> {
-  const readings = (await readAll(rpcs, (rpc) => rpc.receipt(txHash)))
+interface TxView {
+  /** What each operator that has the receipt says it is, usable for state reads or not. */
+  readonly kinds: ReadonlySet<TxReading["kind"]>;
+  /** Present when at least two usable operators returned the same receipt. */
+  readonly confirmed?: ConfirmedTx;
+}
+
+async function viewTransaction(asked: readonly RpcClient[], usable: readonly RpcClient[], txHash: string, q: PaymentQuery): Promise<TxView> {
+  const readings = (await readAll(asked, (rpc) => rpc.receipt(txHash)))
     .flatMap((r) => (r.value === null ? [] : [{ rpc: r.rpc, value: r.value }]));
-  const agreement = agree(readings, (r) => JSON.stringify([r.blockHash, r.blockNumber.toString(), r.status, readTransaction(r, q)]));
+  const kinds = new Set(readings.map((r) => readTransaction(r.value, q).kind));
+  const agreement = agree(readings.filter((r) => usable.includes(r.rpc)),
+    (r) => JSON.stringify([r.blockHash, r.blockNumber.toString(), r.status, readTransaction(r, q)]));
   if (agreement.kind === "disagree") throw new Undetermined("sources_disagree", txHash);
-  if (agreement.kind !== "agreed") return { any: readings.some((r) => ["used", "canceled", "incoherent"].includes(readTransaction(r.value, q).kind)) };
-  return { any: true, confirmed: { tx: readTransaction(agreement.value, q), receipt: agreement.value, sources: agreement.sources } };
+  if (agreement.kind !== "agreed") return { kinds };
+  return { kinds, confirmed: { tx: readTransaction(agreement.value, q), receipt: agreement.value, sources: agreement.sources } };
 }
 
 async function decide(q: PaymentQuery, all: readonly RpcClient[], evidence: EvidenceItem[]): Promise<Verdict> {
@@ -287,23 +302,34 @@ async function decide(q: PaymentQuery, all: readonly RpcClient[], evidence: Evid
   // Time never runs backwards and a consumed nonce is never released.
   if (latest.block.timestamp < finalized.block.timestamp || (finalized.used && !latest.used)) throw new Undetermined("incoherent_evidence");
 
-  // 3. The caller's transaction hash is a hint: useful when it carries the event, harmless when it does not.
+  // 3. The caller's transaction hash: may carry the event, and must not contradict the fields.
   let hint: ConfirmedTx | undefined;
+  let givenTxExplained = true;
   if (q.txHash !== undefined) {
-    const seen = await confirmTransaction(rpcs, q.txHash, q);
-    hint = seen.confirmed;
-    const what = hint === undefined ? (seen.any ? "seen, not confirmed by two operators" : "not available from two operators") : hint.tx.kind;
-    evidence.push({ check: "given_transaction", result: what, sources: hint?.sources ?? [] });
-    const carriesEvent = hint === undefined ? seen.any : hint.tx.kind !== "reverted" && hint.tx.kind !== "unrelated";
+    // Every operator is asked, even one that failed above: a single receipt is enough to expose wrong fields.
+    const { kinds, confirmed } = await viewTransaction(all, rpcs, q.txHash, q);
+    evidence.push({
+      check: "given_transaction",
+      result: confirmed?.tx.kind ?? (kinds.size > 0 ? `seen, not confirmed by two operators: ${[...kinds].join(", ")}` : "not available"),
+      sources: confirmed?.sources ?? [],
+    });
+    if (kinds.has("unrelated")) throw new Undetermined(kinds.size > 1 ? "sources_disagree" : "transaction_does_not_match_fields", q.txHash);
+    const carriesEvent = [...kinds].some((kind) => kind !== "reverted");
     // It consumed the nonce, yet the state reads say unused: settled a moment ago, or somebody is wrong.
     if (carriesEvent && !latest.used) throw new Undetermined("chain_reorganized", q.txHash);
-    if (carriesEvent && hint === undefined) throw new Undetermined("transaction_not_confirmed", q.txHash);
-    if (!carriesEvent) hint = undefined;
+    if (carriesEvent && confirmed === undefined) throw new Undetermined("transaction_not_confirmed", q.txHash);
+    if (carriesEvent) hint = confirmed;
+    // Unread, it may be the real payment behind mistyped fields. Only a confirmed reading rules that out.
+    givenTxExplained = confirmed !== undefined;
   }
+  const cannotSettle = (verdict: Verdict): Verdict => {
+    if (!givenTxExplained) throw new Undetermined("given_transaction_unavailable", q.txHash);
+    return verdict;
+  };
 
   // 4. Nonce unused.
   if (!latest.used) {
-    if (finalized.block.timestamp >= q.validBefore) return { status: "cannot_settle", reason: "expired_unused_finalized" };
+    if (finalized.block.timestamp >= q.validBefore) return cannotSettle({ status: "cannot_settle", reason: "expired_unused_finalized" });
     if (latest.block.timestamp >= q.validBefore) throw new Undetermined("expiry_not_finalized");
     return {
       status: "can_still_settle",
@@ -317,7 +343,7 @@ async function decide(q: PaymentQuery, all: readonly RpcClient[], evidence: Evid
     const txHash = await findTransaction(rpcs, q,
       finalized.used ? { top: finalized.block } : { top: latest.block, afterBlock: finalized.block.number }, evidence);
     if (txHash === undefined) throw new Undetermined("nonce_consumed_event_not_found");
-    confirmed = (await confirmTransaction(rpcs, txHash, q)).confirmed;
+    confirmed = (await viewTransaction(rpcs, rpcs, txHash, q)).confirmed;
     if (confirmed === undefined) throw new Undetermined("transaction_not_confirmed", txHash);
   }
   const { tx, receipt } = confirmed;
@@ -342,7 +368,7 @@ async function decide(q: PaymentQuery, all: readonly RpcClient[], evidence: Evid
     case "canceled":
       evidence.push({ check: "transaction", result: "AuthorizationCanceled", sources: confirmed.sources });
       if (!isFinalized) throw new Undetermined("cancellation_not_finalized", txHash);
-      return { status: "cannot_settle", reason: "canceled_finalized", ...found };
+      return cannotSettle({ status: "cannot_settle", reason: "canceled_finalized", ...found });
     case "used": {
       evidence.push({ check: "transaction", result: `AuthorizationUsed, then USDC Transfer of ${tx.amount} from ${q.payer} to ${tx.to}`, sources: confirmed.sources });
       if (tx.to !== q.payTo || tx.amount !== q.amount) return { status: "mismatch", reason: "transfer_details_differ", ...found };

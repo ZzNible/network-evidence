@@ -32,6 +32,10 @@ const LIES: Record<string, Fault> = {
   headIsFinal: (m, p, n) => (m === "eth_getBlockByNumber" && p[0] === "finalized" ? { result: header(HEAD) } : n),
   wrongChain: (m, _, n) => (m === "eth_chainId" ? { result: "0x1" } : n),
   noReceipt: (m, _, n) => (m === "eth_getTransactionReceipt" ? { result: null } : n),
+  fakeRevert: (m, _, n) => {
+    const receipt = "result" in (n as object) ? (n as { result: object | null }).result : null;
+    return m === "eth_getTransactionReceipt" && receipt !== null ? { result: { ...receipt, status: "0x0", logs: [] } } : n;
+  },
   noLogs: (m, _, n) => (m === "eth_getLogs" ? { result: [] } : n),
   fakeCancel: (m, _, n) => {
     if (m !== "eth_getTransactionReceipt" && m !== "eth_getLogs") return n;
@@ -47,6 +51,7 @@ const justExpired = { validAfter: String(timeOf(HEAD - 5_000)), validBefore: Str
 const UNSAFE: Record<string, { tx?: Tx; over: Record<string, string> }> = {
   "paid, finalized": { tx: { block: 982_500, logs: pay }, over: {} },
   "paid, finalized, txHash given": { tx: { block: 982_500, logs: pay }, over: { txHash: TX } },
+  "paid, wrong nonce given with the real txHash": { tx: { block: 982_500, logs: pay }, over: { nonce: `0x${"5f".repeat(32)}`, txHash: TX } },
   "paid, recent": { tx: { block: HEAD - 10, logs: pay }, over: live },
   "paid just before expiry": { tx: { block: HEAD - 200, logs: pay }, over: justExpired },
   "paid to somebody else": { tx: { block: 982_500, logs: [usedLog(), transferLog(`0x${"d4".repeat(20)}`)] }, over: {} },
@@ -77,7 +82,8 @@ describe("cannot_settle never comes from a failure or an incoherent answer", () 
       for (const id of SOURCE_IDS.slice(0, hit)) chain.faults[id] = (m, p, n) => (m === method ? fail(m, p, n) : n);
       const o = await run(chain, over);
       expect(o.status, `${kind} ${method} x${hit}`).not.toBe("cannot_settle");
-      expect(o.nextStep).not.toMatch(/you can sign/i);
+      expect(o.nextStep).toMatch(/do not (sign a new payment|pay again)/i);
+      expect(o.nextStep).not.toMatch(/before signing again/i);
     }
   });
 

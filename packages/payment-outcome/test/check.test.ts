@@ -85,6 +85,14 @@ describe("can_still_settle", () => {
 });
 
 describe("cannot_settle", () => {
+  it.each([
+    ["expired", undefined],
+    ["canceled", paid(982_500, [canceledLog()])],
+  ])("is about one authorization, not the purchase (%s)", async (_, tx) => {
+    const o = await check(new FakeChain(tx));
+    expect(o.status).toBe("cannot_settle");
+    expect(o.nextStep).toMatch(/^This authorization .*Before signing again, check that no other authorization was signed for the same purchase\. If you cannot tell, ask a human\.$/);
+  });
   it("unused and a finalized block reached validBefore; boundary is exact", async () => {
     const at = timeOf(FINALIZED);
     expect(await check(new FakeChain(), { validBefore: String(at) })).toMatchObject({ status: "cannot_settle", reason: "expired_unused_finalized" });
@@ -155,6 +163,61 @@ describe("unknown", () => {
     const chain = new FakeChain();
     for (const id of SOURCE_IDS) chain.faults[id] = () => "hang";
     expect(await check(chain, {}, { deadlineMs: 50 })).toMatchObject({ status: "unknown", reason: "sources_unavailable" });
+  });
+});
+
+describe("a given transaction that does not carry this payer and nonce", () => {
+  const wrongNonce = { nonce: `0x${"5f".repeat(32)}`, txHash: TX };
+  const wrongFields = { status: "unknown", reason: "transaction_does_not_match_fields", txHash: TX };
+
+  it("wrong nonce, expired authorization, txHash of the real payment: unknown, not cannot_settle", async () => {
+    const o = await check(new FakeChain(paid(982_500)), wrongNonce);
+    expect(o).toMatchObject(wrongFields);
+    expect(o.nextStep).toMatch(/^Do not sign a new payment\. The fields do not match this transaction: copy them again from the payment that was signed/);
+  });
+  it("wrong payer: same", async () => {
+    expect(await check(new FakeChain(paid(982_500)), { payer: OTHER, txHash: TX })).toMatchObject(wrongFields);
+  });
+  it("one operator having the receipt is enough", async () => {
+    const chain = new FakeChain(paid(982_500));
+    chain.views[A]!.prunedBelow = chain.views[B]!.prunedBelow = 990_000;
+    expect(await check(chain, wrongNonce)).toMatchObject(wrongFields);
+  });
+  it("even an operator that is otherwise unusable", async () => {
+    const chain = new FakeChain(paid(982_500));
+    chain.views[A]!.prunedBelow = chain.views[B]!.prunedBelow = 990_000;
+    chain.faults[C] = (m, p, normal) => (p[0] === "finalized" ? "drop" : normal);
+    expect(await check(chain, wrongNonce)).toMatchObject(wrongFields);
+  });
+  it.each([["null", { result: null }], ["errors", "drop" as const]])("no operator can show the given transaction (%s): not cannot_settle either", async (_, answer) => {
+    const chain = new FakeChain(paid(982_500));
+    for (const id of SOURCE_IDS) chain.faults[id] = (m, _p, normal) => (m === "eth_getTransactionReceipt" ? answer : normal);
+    expect(await check(chain, wrongNonce)).toMatchObject({ status: "unknown", reason: "given_transaction_unavailable" });
+  });
+  it("also when the nonce given is one that was canceled", async () => {
+    const o = await check(new FakeChain(paid(982_500, [canceledLog()])), { txHash: `0x${"99".repeat(32)}` });
+    expect(o).toMatchObject({ status: "unknown", reason: "given_transaction_unavailable" });
+  });
+  it("operators that contradict each other about the given transaction: sources_disagree", async () => {
+    const chain = new FakeChain(paid(982_500));
+    chain.views[B]!.tx = paid(982_500, [transferLog()]);
+    chain.faults[B] = (m, p, normal) => (p[0] === "finalized" ? "drop" : normal);
+    expect(await check(chain, { txHash: TX })).toMatchObject({ status: "unknown", reason: "sources_disagree" });
+  });
+  it("only one operator says it reverted: not established, so not cannot_settle", async () => {
+    const chain = new FakeChain({ block: 982_500, logs: [], reverted: true });
+    chain.views[A]!.prunedBelow = chain.views[B]!.prunedBelow = 990_000;
+    expect(await check(chain, { txHash: TX })).toMatchObject({ status: "unknown", reason: "given_transaction_unavailable" });
+  });
+  it("only one operator shows the event: reported as not confirmed, without a log search", async () => {
+    const chain = new FakeChain(paid(982_500));
+    chain.views[A]!.prunedBelow = chain.views[B]!.prunedBelow = 990_000;
+    expect(await check(chain, { txHash: TX })).toMatchObject({ status: "unknown", reason: "transaction_not_confirmed", txHash: TX });
+    expect(chain.calls.some((c) => c.method === "eth_getLogs")).toBe(false);
+  });
+  it("a reverted transaction keeps the state-based answer", async () => {
+    const reverted: Tx = { block: 982_500, logs: [], reverted: true };
+    expect(await check(new FakeChain(reverted), { txHash: TX })).toMatchObject({ status: "cannot_settle", reason: "expired_unused_finalized" });
   });
 });
 

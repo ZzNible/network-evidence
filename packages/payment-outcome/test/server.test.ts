@@ -24,6 +24,16 @@ describe("MCP tool", () => {
     expect(tools[0]!.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
     expect(tools[0]!.inputSchema).toMatchObject({ additionalProperties: false });
   });
+  it("no text an agent or a user reads presents cannot_settle as permission to pay again", async () => {
+    const client = await connect(new FakeChain());
+    const { tools } = await client.listTools();
+    const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+    for (const text of [tools[0]!.description!, client.getInstructions()!, readme]) {
+      expect(text).toMatch(/no other authorization was signed for (the same|this) purchase/);
+      expect(text).toMatch(/ask a human/);
+      expect(text).not.toMatch(/you can sign|sign one new|allows a new signature|sign again only if|\| You can \|/i);
+    }
+  });
   it("returns the outcome as structured content", async () => {
     const client = await connect(new FakeChain());
     const result = await client.callTool({ name: TOOL_NAME, arguments: { ...input() } });

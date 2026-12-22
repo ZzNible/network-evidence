@@ -14,8 +14,10 @@ const DESCRIPTION = [
   "Says whether that payment was executed on chain and whether it still can be.",
   "Scope: x402 exact scheme, EIP-3009, USDC, Base mainnet and Base Sepolia.",
   "Copy every field exactly from the payment you signed (payload.authorization): a wrong nonce, payer or validBefore gives an answer about a different payment.",
-  "status: settled = already paid; can_still_settle = the old payment can still be executed; cannot_settle = it never can; mismatch = the nonce was used with other details; unknown = not established.",
-  "Only cannot_settle allows a new signature. settled never proves the service was delivered.",
+  "status: settled = already paid; can_still_settle = the old payment can still be executed; cannot_settle = this authorization never can; mismatch = the nonce was used with other details; unknown = not established.",
+  "Do not sign again on any status other than cannot_settle.",
+  "cannot_settle is about this one authorization, not the purchase: before signing again, check that no other authorization was signed for the same purchase. If you cannot tell, ask a human.",
+  "settled never proves the service was delivered.",
   "Read only. Never send a signature or a private key.",
 ].join(" ");
 
@@ -33,7 +35,7 @@ const outputSchema = z.object({
 
 export function createServer(fetchFn: FetchLike): McpServer {
   const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION }, {
-    instructions: "After an interrupted x402 payment, call check_payment_outcome before signing anything new. Sign again only if status is cannot_settle.",
+    instructions: "After an interrupted x402 payment, call check_payment_outcome before signing anything new. Do not sign again on any status other than cannot_settle. Even then, first check that no other authorization was signed for the same purchase; if you cannot tell, ask a human.",
   });
   server.registerTool(TOOL_NAME, {
     title: "Check the outcome of an interrupted x402 payment",
