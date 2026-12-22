@@ -1,0 +1,34 @@
+{
+  "name": "x402-payment-outcome",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Read-only MCP server (stdio): after an interrupted x402 payment, tells an AI agent whether it already paid and whether the old payment can still be executed. USDC on Base and Base Sepolia. No wallet, no key, no signature.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ZzNible/network-evidence.git",
+    "directory": "packages/payment-outcome"
+  },
+  "keywords": ["mcp", "x402", "eip-3009", "usdc", "base", "payments", "ai-agents"],
+  "engines": {
+    "node": ">=20.12"
+  },
+  "bin": {
+    "x402-payment-outcome": "dist/cli.js"
+  },
+  "files": ["dist", "README.md", "LICENSE"],
+  "scripts": {
+    "build": "node build.mjs",
+    "prepack": "node build.mjs",
+    "test:live": "NE_LIVE_TEST=1 vitest run --root ../.. packages/payment-outcome/test/live.test.ts"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.3.1",
+    "@modelcontextprotocol/server": "2.4.0",
+    "@nec/adapter-x402": "*",
+    "@nec/resolver-evm": "*",
+    "esbuild": "^0.28.2",
+    "zod": "^4.2.0"
+  }
+}
